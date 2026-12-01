@@ -48,10 +48,21 @@ interface AuthResponse {
   id?: string;
 }
 
+/**
+ * Supabase 요청 헤더. 키(anon 또는 sb_publishable_...)는 apikey 헤더에만 넣는다.
+ * Authorization 에는 로그인한 사용자의 토큰(JWT)만 넣는다. 새 형식 키를 Authorization 에 넣으면 거절된다.
+ */
+export function apiHeaders(token?: string | null, extra: Record<string, string> = {}): Record<string, string> {
+  return { apikey: KEY!, 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extra };
+}
+
+/** 가입 확인 메일의 링크가 돌아올 주소: 지금 보고 있는 게임 페이지 */
+function siteUrl() { return location.origin + location.pathname; }
+
 async function authCall(path: string, body: unknown, token?: string): Promise<AuthResponse> {
   const res = await fetch(`${URL}/auth/v1/${path}`, {
     method: 'POST',
-    headers: { apikey: KEY!, 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: apiHeaders(token),
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
@@ -88,7 +99,7 @@ function toUserSession(d: AuthResponse, fallbackNick = ''): UserSession {
 
 /** 가입. 메일 확인이 켜져 있으면 세션 없이 끝나고 'confirm' 을 돌려준다. */
 export async function signUp(email: string, password: string, nickname: string): Promise<'ok' | 'confirm'> {
-  const d = await authCall('signup', { email, password, data: { nickname } });
+  const d = await authCall(`signup?redirect_to=${encodeURIComponent(siteUrl())}`, { email, password, data: { nickname } });
   if (!d.access_token) return 'confirm';
   setSession(toUserSession(d, nickname));
   await syncPlaytime();
@@ -128,6 +139,33 @@ async function freshToken(): Promise<string | null> {
   }
 }
 
+/** 로그인한 사용자의 토큰 (만료가 가까우면 새로 받음). 게스트나 로그아웃 상태면 null */
+export async function authToken(): Promise<string | null> { return freshToken(); }
+
+/**
+ * 가입 확인 메일의 링크를 누르면 주소 뒤(#access_token=...)에 토큰이 붙어서 돌아온다.
+ * 그 토큰으로 바로 로그인시키고 주소창에서는 지운다. 결과를 알릴 문구를 돌려준다.
+ */
+export async function consumeAuthRedirect(): Promise<string | null> {
+  if (!accountsEnabled() || !location.hash.includes('=')) return null;
+  const q = new URLSearchParams(location.hash.slice(1));
+  const err = q.get('error_description');
+  const at = q.get('access_token');
+  if (!err && !at) return null;
+  history.replaceState(null, '', location.pathname + location.search);
+  if (err) return `로그인 링크 오류: ${err.replace(/\+/g, ' ')}`;
+  try {
+    const res = await fetch(`${URL}/auth/v1/user`, { headers: apiHeaders(at) });
+    if (!res.ok) throw new Error(String(res.status));
+    const user = await res.json();
+    setSession(toUserSession({ access_token: at!, refresh_token: q.get('refresh_token') ?? '', expires_in: Number(q.get('expires_in') ?? 3600), user }));
+    await syncPlaytime();
+    return q.get('type') === 'signup' ? '메일 확인 완료! 바로 로그인됐어요.' : '로그인됐어요.';
+  } catch {
+    return '로그인 링크가 만료됐어요. 이메일과 비밀번호로 로그인해 주세요.';
+  }
+}
+
 let onSignedOut: (() => void) | null = null;
 export function onSessionLost(fn: () => void) { onSignedOut = fn; }
 
@@ -164,7 +202,7 @@ function tick() {
 async function rpc(fn: string, args: unknown, token: string, keepalive = false) {
   const res = await fetch(`${URL}/rest/v1/rpc/${fn}`, {
     method: 'POST', keepalive,
-    headers: { apikey: KEY!, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    headers: apiHeaders(token),
     body: JSON.stringify(args),
   });
   if (!res.ok) throw new Error(`${res.status}`);

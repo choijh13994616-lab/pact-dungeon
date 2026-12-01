@@ -74,3 +74,73 @@ $$;
 
 revoke all on function public.add_playtime(integer, text) from public, anon;
 grant execute on function public.add_playtime(integer, text) to authenticated;
+
+-- ───────── 모험가 게시판: 글 ─────────
+-- 누구나 읽을 수 있고, 로그인한 사람만 쓸 수 있고, 수정·삭제는 자기 글만.
+-- 작성자(user_id)·닉네임·시간은 트리거가 서버에서 정하므로 클라이언트가 바꿀 수 없다.
+create table if not exists public.posts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  nickname text not null default '',
+  title text not null check (char_length(title) between 1 and 60),
+  body text not null check (char_length(body) between 1 and 2000),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists posts_created_idx on public.posts (created_at desc);
+create index if not exists posts_user_idx on public.posts (user_id);
+
+create or replace function public.posts_set_author()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.user_id := auth.uid();
+    new.nickname := coalesce(
+      nullif(left((select u.raw_user_meta_data ->> 'nickname' from auth.users u where u.id = auth.uid()), 12), ''),
+      '모험가');
+    new.created_at := now();
+  else
+    new.user_id := old.user_id;
+    new.nickname := old.nickname;
+    new.created_at := old.created_at;
+  end if;
+  new.title := btrim(new.title);
+  new.body := btrim(new.body);
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists posts_set_author on public.posts;
+create trigger posts_set_author
+  before insert or update on public.posts
+  for each row execute function public.posts_set_author();
+
+alter table public.posts enable row level security;
+
+drop policy if exists "posts are public" on public.posts;
+create policy "posts are public" on public.posts for select to anon, authenticated using (true);
+
+drop policy if exists "write own posts" on public.posts;
+create policy "write own posts" on public.posts for insert to authenticated with check ((select auth.uid()) = user_id);
+
+drop policy if exists "edit own posts" on public.posts;
+create policy "edit own posts" on public.posts for update to authenticated
+  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+
+drop policy if exists "delete own posts" on public.posts;
+create policy "delete own posts" on public.posts for delete to authenticated using ((select auth.uid()) = user_id);
+
+-- 웹에서 바꿀 수 있는 칸은 제목과 내용뿐
+revoke all on public.posts from anon, authenticated;
+grant select on public.posts to anon, authenticated;
+grant insert (title, body), update (title, body), delete on public.posts to authenticated;
+
+-- 다른 테이블 권한도 명시해 둔다 (새 프로젝트에서 자동으로 안 열려 있을 때 대비)
+grant select, insert on public.scores to anon, authenticated;
+grant select on public.player_stats to authenticated;

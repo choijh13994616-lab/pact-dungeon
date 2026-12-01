@@ -408,8 +408,17 @@ table.rank th { color: var(--dim); font-weight: 400; }
 table.rank td.num { text-align: right; font-variant-numeric: tabular-nums; }
 table.rank tr.me td { color: var(--gold); }
 
-input.txt:focus { outline: none; box-shadow: inset 0 0 0 2px var(--rim), 0 0 10px #e8b84a30; }
-input.txt { background: #0b080c; border: 3px solid var(--line); border-radius: 6px; box-shadow: inset 0 0 0 2px var(--hi), inset 0 3px 0 #000; color: var(--text); font: inherit; padding: 8px 10px; min-height: 44px; }
+textarea.txt:focus, input.txt:focus { outline: none; box-shadow: inset 0 0 0 2px var(--rim), 0 0 10px #e8b84a30; }
+input.txt, textarea.txt { background: #0b080c; border: 3px solid var(--line); border-radius: 6px; box-shadow: inset 0 0 0 2px var(--hi), inset 0 3px 0 #000; color: var(--text); font: inherit; padding: 8px 10px; min-height: 44px; }
+textarea.txt { min-height: 140px; resize: vertical; line-height: 1.6; padding: 10px; }
+
+/* 게시판 */
+.board { width: min(760px, 100%); align-self: center; }
+.post { display: flex; flex-direction: column; gap: 6px; }
+.post h3 { word-break: break-word; }
+.post.mine { --cn: #d8a24a; }
+.post-body { margin: 4px 0 0; white-space: pre-wrap; word-break: break-word; line-height: 1.65; color: #e6dac2; }
+.post-form .txt { width: 100%; }
 
 /* ───────── 작은 화면 ───────── */
 @media (max-width: 720px) {

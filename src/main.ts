@@ -12,8 +12,9 @@ import {
 import { DIFF_INFO, FLOORS, PARTY_MAX, monMaxHp, type DeckCard, type Difficulty, type RoomKind, type Run } from './engine/state';
 import { ACHIEVEMENTS, finishRunMeta, loadProfile, markCaught, markSeen, saveProfile, type RunRecord } from './meta/profile';
 import { fetchBoard, rankingEnabled, submitScore, type BoardRow } from './meta/ranking';
+import { BODY_MAX, createPost, deletePost, listPosts, PAGE_SIZE, postsEnabled, TITLE_MAX, updatePost, type Post } from './meta/posts';
 import {
-  accountsEnabled, currentSession, flushPlaytime, formatPlaytime, onSessionLost, playAsGuest, playtimeSeconds, setPlaying,
+  accountsEnabled, consumeAuthRedirect, currentSession, flushPlaytime, formatPlaytime, onSessionLost, playAsGuest, playtimeSeconds, setPlaying,
   signIn, signOut, signUp, startPlaytimeClock,
 } from './meta/account';
 import { logoEl } from './ui/logo';
@@ -26,7 +27,7 @@ import { elemChip, heldName, josa, ro } from './ui/text';
 
 const RUN_KEY = 'pact-dungeon/run';
 
-type Screen = 'title' | 'setup' | 'run' | 'dex' | 'records' | 'ach' | 'howto' | 'ranking';
+type Screen = 'title' | 'setup' | 'run' | 'dex' | 'records' | 'ach' | 'howto' | 'ranking' | 'board';
 
 const app = {
   profile: loadProfile(),
@@ -58,6 +59,7 @@ function render() {
     case 'ach': return renderAch();
     case 'howto': return renderHowto();
     case 'ranking': return renderRanking();
+    case 'board': return renderBoard();
   }
 }
 
@@ -82,6 +84,7 @@ function renderTitle() {
       h('div', { class: 'row', style: 'gap:8px' },
         h('button', { class: 'btn grow', onclick: () => go('dex') }, '도감'),
         h('button', { class: 'btn grow', onclick: () => go('ranking') }, '랭킹'),
+        h('button', { class: 'btn grow', onclick: () => go('board') }, '게시판'),
       ),
       h('div', { class: 'row', style: 'gap:8px' },
         h('button', { class: 'btn grow', onclick: () => go('records') }, '기록'),
@@ -147,6 +150,10 @@ function renderGate() {
           if (r === 'confirm') {
             gateMode = 'signin';
             render();
+// 가입 확인 메일 링크로 들어왔을 때 (주소 뒤 #access_token=...) 바로 로그인
+const handleAuthLink = () => void consumeAuthRedirect().then((msg) => { if (msg) { toast(msg, 3500); go('title'); } });
+handleAuthLink();
+window.addEventListener('hashchange', handleAuthLink);
             toast('가입 확인 메일을 보냈어요. 메일의 링크를 누른 뒤 로그인해 주세요.');
             return;
           }
@@ -156,6 +163,10 @@ function renderGate() {
         sfx.door();
         toast(`어서 와요, ${s?.kind === 'user' ? s.nickname : ''}님!`);
         render();
+// 가입 확인 메일 링크로 들어왔을 때 (주소 뒤 #access_token=...) 바로 로그인
+const handleAuthLink = () => void consumeAuthRedirect().then((msg) => { if (msg) { toast(msg, 3500); go('title'); } });
+handleAuthLink();
+window.addEventListener('hashchange', handleAuthLink);
       } catch (ex) {
         err.textContent = (ex as Error).message;
         submit.disabled = false;
@@ -295,6 +306,10 @@ function renderRun() {
           if (caught.length) markCaught(app.profile, caught);
           saveRun();
           render();
+// 가입 확인 메일 링크로 들어왔을 때 (주소 뒤 #access_token=...) 바로 로그인
+const handleAuthLink = () => void consumeAuthRedirect().then((msg) => { if (msg) { toast(msg, 3500); go('title'); } });
+handleAuthLink();
+window.addEventListener('hashchange', handleAuthLink);
         },
       });
     case 'reward': return renderReward(body, run);
@@ -335,6 +350,10 @@ function continueBtn(run: Run, label = '다음 층으로 →') {
   return h('button', { class: 'btn primary', style: 'align-self:center;min-width:240px', onclick: () => {
     if (run.pending.length) { openPending(run); return; }
     sfx.click(); nextFloor(run); saveRun(); render();
+// 가입 확인 메일 링크로 들어왔을 때 (주소 뒤 #access_token=...) 바로 로그인
+const handleAuthLink = () => void consumeAuthRedirect().then((msg) => { if (msg) { toast(msg, 3500); go('title'); } });
+handleAuthLink();
+window.addEventListener('hashchange', handleAuthLink);
   } }, label);
 }
 
@@ -675,6 +694,114 @@ function renderHowto() {
   ));
 }
 
+// ───────── 모험가 게시판 ─────────
+
+function renderBoard() {
+  const s = currentSession();
+  const me = s?.kind === 'user' ? s : null;
+  const list = h('div', { class: 'col' });
+  const more = h('button', { class: 'btn sm ghost', style: 'align-self:center' }, '더 보기');
+  let posts: Post[] = [];
+  let editing: string | null = null;
+
+  const fmt = (iso: string) => new Date(iso).toLocaleString('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+  function editor(init: { title: string; body: string }, label: string, onSave: (t: string, b: string) => Promise<void>, onCancel?: () => void) {
+    const title = h('input', { class: 'txt', placeholder: `제목 (${TITLE_MAX}자까지)`, maxLength: TITLE_MAX, value: init.title }) as HTMLInputElement;
+    const body = h('textarea', { class: 'txt', placeholder: '던전에서 있었던 일, 공략, 자랑... 자유롭게 남겨 주세요', maxLength: BODY_MAX }) as HTMLTextAreaElement;
+    body.value = init.body;
+    const count = h('span', { class: 'small mute' }, `${body.value.length}/${BODY_MAX}`);
+    body.addEventListener('input', () => { count.textContent = `${body.value.length}/${BODY_MAX}`; });
+    const save = h('button', { class: 'btn primary sm', type: 'submit' }, label) as HTMLButtonElement;
+    return h('form', {
+      class: 'col post-form',
+      onsubmit: async (e: Event) => {
+        e.preventDefault();
+        const t = title.value.trim(), b = body.value.trim();
+        if (!t || !b) { toast('제목과 내용을 모두 써 주세요'); return; }
+        save.disabled = true;
+        try { await onSave(t, b); } catch (err) { toast((err as Error).message); save.disabled = false; }
+      },
+    },
+      title, body,
+      h('div', { class: 'row' }, count, h('div', { class: 'grow' }), onCancel ? h('button', { class: 'btn sm ghost', type: 'button', onclick: onCancel }, '취소') : null, save),
+    );
+  }
+
+  function postEl(p: Post) {
+    const mine = me?.userId === p.user_id;
+    if (editing === p.id) {
+      return h('div', { class: 'panel post' }, editor(p, '수정 완료', async (t, b) => {
+        const np = await updatePost(p.id, t, b);
+        posts = posts.map((x) => (x.id === p.id ? np : x));
+        editing = null; drawList(); toast('글을 고쳤어요');
+      }, () => { editing = null; drawList(); }));
+    }
+    const edited = new Date(p.updated_at).getTime() - new Date(p.created_at).getTime() > 1000;
+    return h('article', { class: `panel post${mine ? ' mine' : ''}` },
+      h('div', { class: 'row', style: 'gap:6px;align-items:baseline' },
+        h('h3', { class: 'grow' }, p.title),
+        mine ? h('button', { class: 'btn sm ghost', onclick: () => { editing = p.id; drawList(); } }, '수정') : null,
+        mine ? h('button', { class: 'btn sm danger', onclick: async () => {
+          if (!confirm('이 글을 지울까요? 되돌릴 수 없어요.')) return;
+          try { await deletePost(p.id); posts = posts.filter((x) => x.id !== p.id); drawList(); toast('글을 지웠어요'); } catch (err) { toast((err as Error).message); }
+        } }, '삭제') : null,
+      ),
+      h('div', { class: 'small dim' }, h('b', { class: mine ? 'gold' : '' }, p.nickname), ` · ${fmt(p.created_at)}${edited ? ' (수정됨)' : ''}`),
+      h('p', { class: 'post-body' }, p.body),
+    );
+  }
+
+  function drawList() {
+    clear(list);
+    if (!posts.length) { list.append(h('div', { class: 'panel' }, h('p', { class: 'dim', style: 'margin:0' }, '아직 글이 없어요. 첫 글을 남겨 보세요!'))); return; }
+    for (const p of posts) list.append(postEl(p));
+  }
+
+  async function load(reset: boolean) {
+    more.disabled = true;
+    try {
+      const page = await listPosts(reset ? 0 : posts.length);
+      posts = reset ? page : [...posts, ...page];
+      drawList();
+      more.classList.toggle('hidden', page.length < PAGE_SIZE);
+    } catch (err) {
+      clear(list);
+      list.append(h('div', { class: 'panel' }, h('p', { class: 'dim', style: 'margin:0' }, `글을 불러오지 못했어요: ${(err as Error).message}`)));
+      more.classList.add('hidden');
+    }
+    more.disabled = false;
+  }
+  more.addEventListener('click', () => void load(false));
+
+  let compose: Node;
+  if (!postsEnabled()) {
+    compose = h('div', { class: 'panel' }, h('p', { class: 'dim', style: 'margin:0' }, '게시판 서버가 아직 연결되지 않았어요.'));
+  } else if (!me) {
+    compose = h('div', { class: 'panel row' },
+      h('span', { class: 'grow dim' }, '글을 쓰려면 로그인이 필요해요. 읽기는 누구나 할 수 있어요.'),
+      h('button', { class: 'btn sm primary', onclick: async () => { gateMode = 'signin'; await signOut(); go('title'); } }, '로그인하러 가기'),
+    );
+  } else {
+    const box = h('div', { class: 'panel col' }, h('b', null, `✎ ${me.nickname}의 새 글`));
+    const reset = () => { clear(box); box.append(h('b', null, `✎ ${me.nickname}의 새 글`), editor({ title: '', body: '' }, '등록', async (t, b) => {
+      const np = await createPost(t, b);
+      posts = [np, ...posts];
+      drawList(); reset(); toast('글을 올렸어요!'); sfx.coin();
+    })); };
+    reset();
+    compose = box;
+  }
+
+  root.append(h('div', { class: 'col board' },
+    h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => go('title') }, '← 뒤로'), h('h2', null, '모험가 게시판')),
+    compose,
+    list,
+    more,
+  ));
+  if (postsEnabled()) { list.append(h('p', { class: 'dim center' }, '불러오는 중...')); void load(true); } else more.classList.add('hidden');
+}
+
 async function renderRanking() {
   const box = h('div', { class: 'panel' }, h('p', { class: 'dim' }, '불러오는 중...'));
   let tab: 'all' | 'daily' = rankTab;
@@ -704,3 +831,7 @@ let rankTab: 'all' | 'daily' = 'all';
 (window as unknown as { __pd: unknown }).__pd = { app, score, defOf };
 
 render();
+// 가입 확인 메일 링크로 들어왔을 때 (주소 뒤 #access_token=...) 바로 로그인
+const handleAuthLink = () => void consumeAuthRedirect().then((msg) => { if (msg) { toast(msg, 3500); go('title'); } });
+handleAuthLink();
+window.addEventListener('hashchange', handleAuthLink);
