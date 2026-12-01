@@ -12,6 +12,11 @@ import {
 import { DIFF_INFO, FLOORS, PARTY_MAX, monMaxHp, type DeckCard, type Difficulty, type RoomKind, type Run } from './engine/state';
 import { ACHIEVEMENTS, finishRunMeta, loadProfile, markCaught, markSeen, saveProfile, type RunRecord } from './meta/profile';
 import { fetchBoard, rankingEnabled, submitScore, type BoardRow } from './meta/ranking';
+import {
+  accountsEnabled, currentSession, flushPlaytime, formatPlaytime, onSessionLost, playAsGuest, playtimeSeconds, setPlaying,
+  signIn, signOut, signUp, startPlaytimeClock,
+} from './meta/account';
+import { logoEl } from './ui/logo';
 import { mountBattle } from './ui/battleView';
 import { cardEl, modal, monPanel, toast } from './ui/components';
 import { clear, h, remove, save, setSpeed, sleep, store } from './ui/dom';
@@ -20,7 +25,6 @@ import { spriteEl } from './ui/sprite';
 import { elemChip, heldName, josa, ro } from './ui/text';
 
 const RUN_KEY = 'pact-dungeon/run';
-const GAME_TITLE = '계약의 던전';
 
 type Screen = 'title' | 'setup' | 'run' | 'dex' | 'records' | 'ach' | 'howto' | 'ranking';
 
@@ -39,8 +43,12 @@ const root = document.getElementById('app')!;
 function saveRun() { if (app.run) save(RUN_KEY, app.run); }
 function go(s: Screen) { app.screen = s; render(); window.scrollTo(0, 0); }
 
+startPlaytimeClock();
+onSessionLost(() => { toast('로그인이 만료됐어요. 다시 로그인해 주세요.'); go('title'); });
+
 function render() {
   clear(root);
+  setPlaying(app.screen === 'run');
   switch (app.screen) {
     case 'title': return renderTitle();
     case 'setup': return renderSetup();
@@ -58,13 +66,16 @@ function render() {
 function renderTitle() {
   const p = app.profile;
   const parade = h('div', { class: 'parade' });
-  for (const id of ['kongbul', 'pongdang', 'ssiatbuk', 'jeongu', 'teolmung', 'somsae', 'geuneul', 'bitbang']) parade.append(spriteEl(id, 3));
+  for (const id of ['pongdang', 'ssiatbuk', 'jeongu', 'dotoram', 'teolmung', 'moraege', 'geuneul', 'bitbang']) parade.append(spriteEl(id, 3));
   const today = dailySeed().replace('DAILY-', '');
   const dailyDone = p.dailyPlayed.includes(today);
+  const signedIn = !!currentSession();
   root.append(h('div', { class: 'title-screen' },
-    h('div', { class: 'logo' }, h('h1', null, GAME_TITLE), h('p', null, '카드로 싸우고, 계약으로 동료를 모아 10층 던전을 내려가세요')),
+    logoEl(),
+    h('p', { class: 'tagline' }, '카드로 싸우고, 계약으로 동료를 모아 어둠의 던전 10층을 내려가세요'),
     parade,
-    h('div', { class: 'menu' },
+    signedIn ? accountBar() : null,
+    signedIn ? h('div', { class: 'menu' },
       app.run && app.run.phase.t !== 'over' ? h('button', { class: 'btn primary', onclick: () => { sfx.click(); go('run'); } }, `이어하기 (${app.run.floor}층)`) : null,
       h('button', { class: `btn${app.run && app.run.phase.t !== 'over' ? '' : ' primary'}`, onclick: () => { sfx.click(); setupDaily = false; go('setup'); } }, '새 모험'),
       h('button', { class: 'btn', onclick: () => { sfx.click(); setupDaily = true; go('setup'); } }, `오늘의 던전${dailyDone ? ' ✓' : ''}`),
@@ -81,10 +92,91 @@ function renderTitle() {
         h('button', { class: 'btn sm grow ghost', onclick: () => { p.muted = !p.muted; setMuted(p.muted); saveProfile(p); render(); } }, p.muted ? '소리 꺼짐' : '소리 켜짐'),
         h('button', { class: 'btn sm grow ghost', onclick: () => { p.fast = !p.fast; setSpeed(p.fast ? 0.55 : 1); saveProfile(p); render(); } }, p.fast ? '연출 빠르게' : '연출 보통'),
       ),
-    ),
-    h('p', { class: 'footer-note' }, `도감 ${p.caught.length}/${SPECIES.filter((s) => !s.boss).length} · 클리어 ${p.clears.easy + p.clears.normal + p.clears.hard}회 · 승천 ${p.maxAscension}`),
+    ) : renderGate(),
+    signedIn ? h('p', { class: 'footer-note' }, `도감 ${p.caught.length}/${SPECIES.filter((s) => !s.boss).length} · 클리어 ${p.clears.easy + p.clears.normal + p.clears.hard}회 · 승천 ${p.maxAscension}`) : null,
     h('p', { class: 'footer-note' }, '모든 몬스터, 기술, 그림은 이 게임을 위해 새로 만든 것입니다.'),
   ));
+}
+
+/** 로그인한 계정(또는 게스트)과 누적 플레이타임 */
+function accountBar() {
+  const s = currentSession()!;
+  const guest = s.kind === 'guest';
+  const time = h('span', { class: 'time' }, `⏳ 플레이타임 ${formatPlaytime(playtimeSeconds())}`);
+  const timer = setInterval(() => {
+    if (!time.isConnected) { clearInterval(timer); return; }
+    time.textContent = `⏳ 플레이타임 ${formatPlaytime(playtimeSeconds())}`;
+  }, 5000);
+  return h('div', { class: 'panel account-bar' },
+    h('div', { class: 'avatar' }, spriteEl(guest ? 'teolmung' : 'kongbul', 2)),
+    h('div', { class: 'who' },
+      h('b', null, guest ? '게스트 모험가' : s.nickname, guest ? h('span', { class: 'badge-guest' }, '이 기기에만 저장') : null),
+      time,
+    ),
+    guest
+      ? (accountsEnabled() ? h('button', { class: 'btn sm', onclick: () => { gateMode = 'signin'; signOut().then(render); } }, '로그인') : null)
+      : h('button', { class: 'btn sm ghost', onclick: async () => { await signOut(); toast('로그아웃했어요'); render(); } }, '로그아웃'),
+  );
+}
+
+let gateMode: 'signin' | 'signup' = 'signin';
+
+/** 처음 화면: 계정으로 로그인하거나 게스트로 시작 */
+function renderGate() {
+  const enabled = accountsEnabled();
+  const email = h('input', { class: 'txt', type: 'email', placeholder: '이메일', autocomplete: 'email', disabled: !enabled }) as HTMLInputElement;
+  const pw = h('input', { class: 'txt', type: 'password', placeholder: '비밀번호 (6자 이상)', autocomplete: gateMode === 'signin' ? 'current-password' : 'new-password', disabled: !enabled }) as HTMLInputElement;
+  const nick = h('input', { class: 'txt', placeholder: '닉네임 (2~12자)', maxLength: 12, value: app.profile.nickname, disabled: !enabled }) as HTMLInputElement;
+  const err = h('p', { class: 'err' }, enabled ? '' : '계정 서버가 아직 연결되지 않아 게스트로만 플레이할 수 있어요.');
+  const submit = h('button', { class: 'btn primary', type: 'submit', disabled: !enabled }, gateMode === 'signin' ? '로그인' : '가입하고 시작') as HTMLButtonElement;
+
+  const form = h('form', {
+    onsubmit: async (e: Event) => {
+      e.preventDefault();
+      err.textContent = '';
+      const em = email.value.trim(), pass = pw.value, nn = nick.value.trim();
+      if (!em || !pass) { err.textContent = '이메일과 비밀번호를 입력해 주세요.'; return; }
+      if (gateMode === 'signup' && (nn.length < 2 || nn.length > 12)) { err.textContent = '닉네임은 2~12자로 정해 주세요.'; return; }
+      submit.disabled = true;
+      submit.textContent = '잠시만요...';
+      try {
+        if (gateMode === 'signin') {
+          await signIn(em, pass);
+        } else {
+          const r = await signUp(em, pass, nn);
+          if (r === 'confirm') {
+            gateMode = 'signin';
+            render();
+            toast('가입 확인 메일을 보냈어요. 메일의 링크를 누른 뒤 로그인해 주세요.');
+            return;
+          }
+        }
+        const s = currentSession();
+        if (s?.kind === 'user' && !app.profile.nickname) { app.profile.nickname = s.nickname; saveProfile(app.profile); }
+        sfx.door();
+        toast(`어서 와요, ${s?.kind === 'user' ? s.nickname : ''}님!`);
+        render();
+      } catch (ex) {
+        err.textContent = (ex as Error).message;
+        submit.disabled = false;
+        submit.textContent = gateMode === 'signin' ? '로그인' : '가입하고 시작';
+      }
+    },
+  },
+    email, pw, gateMode === 'signup' ? nick : null, err, submit,
+  );
+
+  return h('div', { class: 'panel gate' },
+    h('h3', null, '모험가 명부'),
+    h('div', { class: 'tabs' },
+      h('button', { class: `btn sm${gateMode === 'signin' ? ' on' : ''}`, onclick: () => { gateMode = 'signin'; render(); } }, '로그인'),
+      h('button', { class: `btn sm${gateMode === 'signup' ? ' on' : ''}`, onclick: () => { gateMode = 'signup'; render(); } }, '회원가입'),
+    ),
+    form,
+    h('div', { class: 'or' }, '또는'),
+    h('button', { class: 'btn guest-btn', onclick: () => { sfx.click(); playAsGuest(); render(); } }, '🐾 게스트로 시작'),
+    h('p', { class: 'small mute center', style: 'margin:0' }, '게스트는 기록과 플레이타임이 이 기기에만 저장돼요. 로그인하면 플레이타임이 계정에 쌓여요.'),
+  );
 }
 
 // ───────── 새 모험 설정 ─────────
@@ -390,7 +482,7 @@ function renderOver(run: Run) {
   }
   const res = app.result;
   const victory = run.phase.t === 'over' && run.phase.victory;
-  const nickInput = h('input', { class: 'txt', maxLength: 12, placeholder: '닉네임 (2~12자)', value: app.profile.nickname }) as HTMLInputElement;
+  const nickInput = h('input', { class: 'txt', maxLength: 12, placeholder: '닉네임 (2~12자)', value: app.profile.nickname || (currentSession()?.kind === 'user' ? (currentSession() as { nickname: string }).nickname : '') }) as HTMLInputElement;
   const submitBox = h('div', { class: 'col' });
   const drawSubmit = () => {
     clear(submitBox);
@@ -484,10 +576,11 @@ function openMenu(run: Run) {
   close = modal(h('div', { class: 'col' },
     h('h2', null, '메뉴'),
     h('p', { class: 'small dim', style: 'margin:0' }, `시드 ${run.seed} · ${DIFF_INFO[run.difficulty].name}`),
+    h('p', { class: 'small gold', style: 'margin:0' }, `⏳ 플레이타임 ${formatPlaytime(playtimeSeconds())}`),
     h('button', { class: 'btn', onclick: () => { p.muted = !p.muted; setMuted(p.muted); saveProfile(p); close(); openMenu(run); } }, p.muted ? '소리 켜기' : '소리 끄기'),
     h('button', { class: 'btn', onclick: () => { p.fast = !p.fast; setSpeed(p.fast ? 0.55 : 1); saveProfile(p); close(); openMenu(run); } }, p.fast ? '연출 보통으로' : '연출 빠르게'),
     h('button', { class: 'btn', onclick: () => { close(); showTypeChart(); } }, '상성표 보기'),
-    h('button', { class: 'btn', onclick: () => { close(); go('title'); } }, '타이틀로 (자동 저장됨)'),
+    h('button', { class: 'btn', onclick: () => { close(); void flushPlaytime(); go('title'); } }, '타이틀로 (자동 저장됨)'),
     h('button', { class: 'btn danger', onclick: () => { if (confirm('이번 모험을 포기할까요? 기록은 남습니다.')) { close(); run.phase = { t: 'over', victory: false }; run.battle = null; saveRun(); render(); } } }, '모험 포기'),
   ));
 }
@@ -577,6 +670,7 @@ function renderHowto() {
       '정해진 층 이상에서 승리 횟수를 채우면 휴식방에서 진화할 수 있어요. 각성석이 있으면 조건 없이 진화합니다.'),
     sec('상성', h('button', { class: 'btn sm', onclick: showTypeChart }, '상성표 보기'), '강한 상성은 1.6배, 약한 상성은 0.6배. 몬스터와 같은 속성의 기술은 1.2배.'),
     sec('상태이상', '화상: 라운드마다 1/16 피해, 물리 공격 절반 · 독: 라운드마다 1/8 피해 · 마비: 스피드 절반, 25% 확률로 행동 못 함 · 잠듦: 1~2턴 행동 못 함'),
+    sec('계정과 플레이타임', '로그인하면 모험 화면에 있는 동안의 플레이타임이 계정에 쌓입니다. 게스트는 이 기기에만 저장돼요.', '3분 넘게 조작이 없거나 다른 탭을 보고 있으면 시간이 멈춥니다.'),
     sec('만든 사람', '모든 몬스터, 기술, 도트 그림은 이 게임을 위해 새로 만들었습니다. 글꼴: 갈무리(Galmuri, SIL OFL).'),
   ));
 }
