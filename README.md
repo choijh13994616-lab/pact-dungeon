@@ -42,7 +42,13 @@ npm run dev
 5. **Project Settings → API Keys** 에서 Project URL 과 anon(또는 publishable) 키를 복사합니다. **service_role / secret 키는 절대 쓰지 마세요.**
 6. GitHub 저장소 **Settings → Secrets and variables → Actions → Variables** 에 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` 를 넣고 다시 배포합니다. (anon 키는 공개용이라 변수로 넣어도 됩니다)
 
-로컬에서 개발할 때는 저장소 루트에 `.env.local` 을 만들고 같은 두 값을 넣습니다. (`.gitignore` 에 들어 있어 커밋되지 않습니다)
+로컬에서 개발할 때는 견본을 복사해 `.env.local` 을 만들고 같은 두 값을 채웁니다.
+
+```bash
+cp .env.example .env.local
+```
+
+`.env`, `.env.*`(견본 `.env.example` 만 예외), 키·인증서 파일은 `.gitignore` 에 들어 있어 GitHub 에 올라가지 않습니다.
 
 ## 구조
 
