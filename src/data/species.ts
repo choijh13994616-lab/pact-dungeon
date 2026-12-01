@@ -137,6 +137,50 @@ export const SPECIES: SpeciesDef[] = [
       learn: ['venom_spore', 'drowsy_pollen'], moves: ['venom_spore', 'drowsy_pollen', 'thorn_vine'], pact: 0.4, wild: [3, 9],
       dex: '갓을 흔들면 졸음이 쏟아지는 포자가 퍼진다. 숲에서 하품이 나면 근처에 있다.' }),
 
+  // ───── 야생: 불꽃 공격형 ─────
+  S({ id: 'bultorong', name: '불도롱', line: 'bultorong', stage: 1, types: ['fire'],
+      base: { hp: 48, atk: 66, def: 44, sat: 40, sdf: 40, spe: 62 }, evo: { to: 'yongamdorong', floor: 5, wins: 4 },
+      learn: ['flame_bite', 'heat_dash'], moves: ['flame_bite', 'heat_dash', 'headbutt'], pact: 0.6, wild: [1, 5],
+      dex: '꼬리 불꽃이 꺼지지 않게 늘 따뜻한 돌 위에서 잔다. 비 오는 날엔 굴 밖으로 나오지 않는다.' }),
+  S({ id: 'yongamdorong', name: '용암도롱', line: 'bultorong', stage: 2, types: ['fire'],
+      base: { hp: 72, atk: 104, def: 70, sat: 56, sdf: 58, spe: 84 },
+      learn: ['lava_rush', 'magma_skin'], moves: ['flame_bite', 'lava_rush', 'magma_skin'], pact: 0.25, wild: [5, 10],
+      dex: '등의 바위판 틈으로 용암이 흐른다. 지나간 자리의 돌은 한동안 붉게 달아 있다.' }),
+
+  // ───── 야생: 풀 스피드형 ─────
+  S({ id: 'dotoram', name: '도토람', line: 'dotoram', stage: 1, types: ['grass'],
+      base: { hp: 44, atk: 50, def: 40, sat: 44, sdf: 42, spe: 80 }, evo: { to: 'tteokgal', floor: 5, wins: 4 },
+      learn: ['acorn_flick', 'cheek_stash'], moves: ['acorn_flick', 'thorn_vine', 'swift_strike'], pact: 0.65, wild: [1, 5],
+      dex: '머리에 쓴 도토리 껍데기는 첫 겨울을 무사히 난 증표다. 볼에 늘 무언가를 숨기고 있다.' }),
+  S({ id: 'tteokgal', name: '떡갈다람', line: 'dotoram', stage: 2, types: ['grass'],
+      base: { hp: 66, atk: 78, def: 58, sat: 62, sdf: 60, spe: 120 },
+      learn: ['leaf_dance', 'oak_drop'], moves: ['acorn_flick', 'oak_drop', 'leaf_dance'], pact: 0.25, wild: [5, 10],
+      dex: '꼬리가 떡갈나무 잎으로 바뀌었다. 숲을 뛰어다니며 씨앗을 묻어 숲을 넓힌다.' }),
+
+  // ───── 야생: 대지·물 방어형 ─────
+  S({ id: 'moraege', name: '모래게', line: 'moraege', stage: 1, types: ['earth', 'water'],
+      base: { hp: 50, atk: 52, def: 86, sat: 30, sdf: 62, spe: 20 }, evo: { to: 'seongchae', floor: 6, wins: 4 },
+      learn: ['mud_splash', 'shell_wall'], moves: ['mud_splash', 'shell_wall', 'rock_throw'], pact: 0.6, wild: [2, 6],
+      dex: '모래밭에 구멍을 파고 집게만 내놓고 기다린다. 파도가 칠 때마다 집을 새로 짓는다.' }),
+  S({ id: 'seongchae', name: '성채게', line: 'moraege', stage: 2, types: ['earth', 'water'],
+      base: { hp: 76, atk: 74, def: 128, sat: 42, sdf: 96, spe: 28 },
+      learn: ['fortress', 'crab_hammer'], moves: ['crab_hammer', 'fortress', 'mud_splash'], pact: 0.25, wild: [6, 10],
+      dex: '등딱지 위에 돌을 쌓아 성을 지었다. 작은 몬스터들이 성벽 틈에 숨어 산다.' }),
+
+  // ───── 야생(희귀): 늦게 크는 3단계 ─────
+  S({ id: 'wonseok', name: '원석이', line: 'wonseok', stage: 1, types: ['earth'],
+      base: { hp: 50, atk: 64, def: 62, sat: 44, sdf: 44, spe: 36 }, evo: { to: 'gyeoljeong', floor: 7, wins: 2 },
+      learn: ['gem_toss', 'core_glow'], moves: ['gem_toss', 'core_glow', 'rock_throw'], pact: 0.35, wild: [6, 9],
+      dex: '돌멩이처럼 보이지만 머리의 결정이 숨 쉬듯 깜빡인다. 깊은 층에서만 아주 드물게 보인다.' }),
+  S({ id: 'gyeoljeong', name: '결정도마', line: 'wonseok', stage: 2, types: ['earth', 'light'],
+      base: { hp: 66, atk: 88, def: 80, sat: 66, sdf: 64, spe: 60 }, evo: { to: 'sujeongryong', floor: 9, wins: 4 },
+      learn: ['prism_beam', 'crystal_shard'], moves: ['gem_toss', 'prism_beam', 'crystal_shard'], pact: 0.15,
+      dex: '등에서 자라난 결정이 빛을 모은다. 결정이 다 자라기 전까지는 성격이 까다롭다.' }),
+  S({ id: 'sujeongryong', name: '수정룡', line: 'wonseok', stage: 3, types: ['earth', 'light'],
+      base: { hp: 88, atk: 118, def: 100, sat: 92, sdf: 90, spe: 82 },
+      learn: ['gem_cataclysm', 'diamond_storm'], moves: ['gem_cataclysm', 'diamond_storm', 'prism_beam'], pact: 0.05,
+      dex: '결정 날개에 빛이 닿으면 던전 벽이 무지갯빛으로 물든다. 백 년에 한 번 다 자란다는 이야기가 있다.' }),
+
   // ───── 보스 ─────
   S({ id: 'hwasan', name: '화산군주', line: 'hwasan', stage: 3, types: ['fire', 'earth'], boss: true,
       base: { hp: 150, atk: 100, def: 104, sat: 96, sdf: 86, spe: 52 },

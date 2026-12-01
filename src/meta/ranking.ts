@@ -19,8 +19,9 @@ export interface BoardRow {
 
 export function rankingEnabled() { return !!URL && !!KEY; }
 
+// 키는 apikey 헤더에만 넣는다 (새 형식 sb_publishable_ 키는 Authorization 에 넣으면 거절된다)
 function headers(extra: Record<string, string> = {}) {
-  return { apikey: KEY!, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json', ...extra };
+  return { apikey: KEY!, 'Content-Type': 'application/json', ...extra };
 }
 
 export async function submitScore(nickname: string, run: Run, rec: RunRecord) {

@@ -95,6 +95,44 @@ export const CARDS: CardDef[] = [
   C({ id: 'thunder_dust', name: '번개 비늘가루', kind: 'skill', elem: 'spark', cat: 'spec', power: 45, target: 'allEnemies', user: { line: 'jeongu' }, rarity: 'starter',
       effects: [{ k: 'status', s: 'para', chance: 0.3, to: 'target' }] }),
 
+  // ───── 불도롱 계열 (불꽃) ─────
+  C({ id: 'flame_bite', name: '불꽃 물기', kind: 'skill', elem: 'fire', cat: 'phys', power: 55, target: 'enemy', user: { line: 'bultorong' }, rarity: 'starter', contact: true,
+      effects: [{ k: 'status', s: 'burn', chance: 0.15, to: 'target' }] }),
+  C({ id: 'heat_dash', name: '열기 질주', kind: 'skill', elem: 'fire', cat: 'phys', power: 40, target: 'enemy', user: { line: 'bultorong' }, rarity: 'starter', contact: true, priority: 1 }),
+  C({ id: 'lava_rush', name: '용암 돌진', kind: 'skill', elem: 'fire', cat: 'phys', power: 85, target: 'enemy', user: { line: 'bultorong' }, rarity: 'starter', contact: true,
+      effects: [{ k: 'recoil', pct: 0.2 }] }),
+  C({ id: 'magma_skin', name: '마그마 피부', kind: 'skill', elem: 'fire', cat: 'status', power: 0, target: 'self', user: { line: 'bultorong' }, rarity: 'starter',
+      effects: [{ k: 'shield', pct: 0.2 }, { k: 'stage', stat: 'atk', d: 1, to: 'self' }] }),
+
+  // ───── 도토람 계열 (풀) ─────
+  C({ id: 'acorn_flick', name: '도토리 튕기기', kind: 'skill', elem: 'grass', cat: 'phys', power: 45, target: 'enemy', user: { line: 'dotoram' }, rarity: 'starter', priority: 1 }),
+  C({ id: 'cheek_stash', name: '볼주머니 뒤지기', kind: 'skill', elem: 'normal', cat: 'status', power: 0, target: 'self', user: { line: 'dotoram' }, rarity: 'starter',
+      effects: [{ k: 'draw', n: 1 }, { k: 'heal', pct: 0.15 }] }),
+  C({ id: 'leaf_dance', name: '잎새 춤', kind: 'skill', elem: 'grass', cat: 'status', power: 0, target: 'allAllies', user: { line: 'dotoram' }, rarity: 'starter',
+      effects: [{ k: 'stage', stat: 'spe', d: 1, to: 'allies' }, { k: 'heal', pct: 0.1 }] }),
+  C({ id: 'oak_drop', name: '떡갈 낙하', kind: 'skill', elem: 'grass', cat: 'phys', power: 80, target: 'enemy', user: { line: 'dotoram' }, rarity: 'starter', contact: true,
+      effects: [{ k: 'stage', stat: 'def', d: -1, to: 'target', chance: 0.3 }] }),
+
+  // ───── 모래게 계열 (대지·물) ─────
+  C({ id: 'mud_splash', name: '진흙 끼얹기', kind: 'skill', elem: 'earth', cat: 'spec', power: 50, target: 'enemy', user: { line: 'moraege' }, rarity: 'starter',
+      effects: [{ k: 'stage', stat: 'spe', d: -1, to: 'target', chance: 0.5 }] }),
+  C({ id: 'shell_wall', name: '껍데기 성벽', kind: 'skill', elem: 'water', cat: 'status', power: 0, target: 'self', user: { line: 'moraege' }, rarity: 'starter',
+      effects: [{ k: 'stage', stat: 'def', d: 1, to: 'self' }, { k: 'stage', stat: 'sdf', d: 1, to: 'self' }] }),
+  C({ id: 'fortress', name: '성채의 수호', kind: 'skill', elem: 'earth', cat: 'status', power: 0, target: 'allAllies', user: { line: 'moraege' }, rarity: 'starter',
+      effects: [{ k: 'shield', pct: 0.2 }] }),
+  C({ id: 'crab_hammer', name: '집게 망치', kind: 'skill', elem: 'water', cat: 'phys', power: 90, target: 'enemy', user: { line: 'moraege' }, rarity: 'starter', contact: true, critUp: true }),
+
+  // ───── 원석이 계열 (대지·빛) ─────
+  C({ id: 'gem_toss', name: '원석 던지기', kind: 'skill', elem: 'earth', cat: 'phys', power: 55, target: 'enemy', user: { line: 'wonseok' }, rarity: 'starter', critUp: true }),
+  C({ id: 'core_glow', name: '핵의 빛', kind: 'skill', elem: 'light', cat: 'status', power: 0, target: 'self', user: { line: 'wonseok' }, rarity: 'starter',
+      effects: [{ k: 'stage', stat: 'atk', d: 1, to: 'self' }, { k: 'stage', stat: 'def', d: 1, to: 'self' }] }),
+  C({ id: 'prism_beam', name: '프리즘 광선', kind: 'skill', elem: 'light', cat: 'spec', power: 75, target: 'enemy', user: { line: 'wonseok' }, rarity: 'starter',
+      effects: [{ k: 'stage', stat: 'sdf', d: -1, to: 'target', chance: 0.3 }] }),
+  C({ id: 'crystal_shard', name: '결정 파편', kind: 'skill', elem: 'earth', cat: 'phys', power: 45, target: 'allEnemies', user: { line: 'wonseok' }, rarity: 'starter' }),
+  C({ id: 'gem_cataclysm', name: '원석 대붕괴', kind: 'skill', elem: 'earth', cat: 'phys', power: 105, target: 'enemy', user: { line: 'wonseok' }, rarity: 'starter',
+      effects: [{ k: 'stage', stat: 'def', d: -1, to: 'self' }] }),
+  C({ id: 'diamond_storm', name: '금강 폭풍', kind: 'skill', elem: 'light', cat: 'spec', power: 70, target: 'allEnemies', user: { line: 'wonseok' }, rarity: 'starter' }),
+
   // ───── 속성 공용 기술 (보상) ─────
   C({ id: 'fire_fist', name: '불주먹', kind: 'skill', elem: 'fire', cat: 'phys', power: 65, target: 'enemy', user: { elem: 'fire' }, rarity: 'common', contact: true,
       effects: [{ k: 'status', s: 'burn', chance: 0.1, to: 'target' }] }),

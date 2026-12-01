@@ -3,7 +3,7 @@
 export type HeldId =
   | 'rage_charm' | 'band' | 'specs' | 'scarf' | 'weak_trinket' | 'sash'
   | 'lunchbox' | 'fang' | 'thorn_armor' | 'vest' | 'counter_ins'
-  | 'boots' | 'berry_heal' | 'berry_cure' | 'scope';
+  | 'boots' | 'berry_heal' | 'berry_cure' | 'scope' | 'quick_bell' | 'cocoon';
 
 export interface HeldDef {
   id: HeldId;
@@ -29,6 +29,8 @@ export const HELD: HeldDef[] = [
   { id: 'berry_heal', name: '회복 열매', desc: 'HP가 절반 아래로 내려가면 최대 HP의 30% 회복. (전투마다 1회)', rarity: 'common', icon: '●' },
   { id: 'berry_cure', name: '정화 열매', desc: '상태이상에 걸리면 바로 낫는다. (전투마다 1회)', rarity: 'common', icon: '◍' },
   { id: 'scope', name: '예리한 발톱', desc: '급소에 맞힐 확률이 크게 오른다.', rarity: 'common', icon: '⟋' },
+  { id: 'quick_bell', name: '선수 방울', desc: '라운드마다 20% 확률로 가장 먼저 행동한다.', rarity: 'uncommon', icon: '♪' },
+  { id: 'cocoon', name: '미완의 고치', desc: '아직 진화할 수 있으면 방어와 특수방어 1.4배.', rarity: 'uncommon', icon: '◒' },
 ];
 
 export const HELD_MAP = Object.fromEntries(HELD.map((h) => [h.id, h])) as Record<HeldId, HeldDef>;
