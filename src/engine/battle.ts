@@ -91,6 +91,7 @@ export class Engine {
       if (f.held === 'scarf') v *= 1.5;
     }
     if (s === 'sdf' && f.held === 'vest') v *= 1.5;
+    if ((s === 'def' || s === 'sdf') && f.held === 'cocoon' && species(f.sp).evo) v *= 1.4;
     if ((s === 'atk' || s === 'sat') && f.rage) v *= 1.2;
     return v;
   }
@@ -158,7 +159,14 @@ export class Engine {
 
     for (const e of this.living('enemy')) e.intent = this.chooseIntent(e);
 
-    const order = this.all().filter((f) => this.up(f)).map((f) => ({ f, s: this.stat(f, 'spe') + this.rng.next() }));
+    const order = this.all().filter((f) => this.up(f)).map((f) => {
+      let s = this.stat(f, 'spe') + this.rng.next();
+      if (f.held === 'quick_bell' && this.rng.chance(0.2)) {
+        s += 1e6;
+        this.ev.push({ t: 'item', who: f.id, item: 'quick_bell', text: '선수 방울이 울렸다!' });
+      }
+      return { f, s };
+    });
     order.sort((x, y) => y.s - x.s);
     const queue = order.map((o) => o.f.id);
     // 분노한 보스는 한 라운드에 두 번 움직인다 (두 번째는 맨 끝)
