@@ -648,17 +648,17 @@ function renderDex() {
 function renderRecords() {
   const p = app.profile;
   const rows = p.records.map((r, i) => h('tr', null,
-    h('td', { class: 'num' }, i + 1),
-    h('td', { class: 'num gold' }, r.score.toLocaleString()),
-    h('td', null, r.victory ? '정복' : `${r.floor}층`),
-    h('td', null, `${r.daily ? '오늘의 던전' : DIFF_INFO[r.difficulty].name}${r.ascension ? ` 승천${r.ascension}` : ''}`),
-    h('td', null, h('div', { class: 'row', style: 'gap:2px' }, r.party.map((sp) => spriteEl(sp, 1)))),
-    h('td', { class: 'small dim' }, new Date(r.date).toLocaleDateString('ko-KR')),
+    h('td', { class: 'num cell-rank' }, i + 1),
+    h('td', { class: 'num gold cell-score', 'data-label': '점수' }, r.score.toLocaleString()),
+    h('td', { 'data-label': '결과' }, r.victory ? '정복' : `${r.floor}층`),
+    h('td', { 'data-label': '난이도' }, `${r.daily ? '오늘의 던전' : DIFF_INFO[r.difficulty].name}${r.ascension ? ` 승천${r.ascension}` : ''}`),
+    h('td', { class: 'cell-party' }, h('div', { class: 'row', style: 'gap:2px' }, r.party.map((sp) => spriteEl(sp, 1)))),
+    h('td', { class: 'small dim', 'data-label': '날짜' }, new Date(r.date).toLocaleDateString('ko-KR')),
   ));
   root.append(h('div', { class: 'col' },
     h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => go('title') }, '← 뒤로'), h('h2', null, '내 기록')),
     h('p', { class: 'dim', style: 'margin:0' }, `총 ${p.totalRuns}판 · 클리어 쉬움 ${p.clears.easy} / 보통 ${p.clears.normal} / 어려움 ${p.clears.hard}`),
-    h('div', { class: 'panel' }, p.records.length ? h('table', { class: 'rank' }, h('tr', null, ['#', '점수', '결과', '난이도', '파티', '날짜'].map((t) => h('th', null, t))), rows) : h('p', { class: 'dim' }, '아직 기록이 없어요.')),
+    h('div', { class: 'panel' }, p.records.length ? h('table', { class: 'rank stack' }, h('tr', null, ['#', '점수', '결과', '난이도', '파티', '날짜'].map((t) => h('th', null, t))), rows) : h('p', { class: 'dim' }, '아직 기록이 없어요.')),
   ));
 }
 
@@ -818,12 +818,12 @@ async function renderRanking() {
   try { rows = await fetchBoard(tab === 'daily' ? dailySeed() : null); } catch (e) { clear(box); box.append(h('p', { class: 'dim' }, '랭킹을 불러오지 못했어요: ' + (e as Error).message)); return; }
   clear(box);
   if (!rows.length) { box.append(h('p', { class: 'dim' }, '아직 기록이 없어요. 첫 번째 주인공이 되어 보세요!')); return; }
-  box.append(h('table', { class: 'rank' },
+  box.append(h('table', { class: 'rank stack' },
     h('tr', null, ['#', '닉네임', '점수', '결과', '난이도', '파티'].map((t) => h('th', null, t))),
     rows.map((r, i) => h('tr', { class: r.nickname === app.profile.nickname ? 'me' : '' },
-      h('td', { class: 'num' }, i + 1), h('td', null, r.nickname), h('td', { class: 'num gold' }, r.score.toLocaleString()),
-      h('td', null, r.victory ? '정복' : `${r.floor}층`), h('td', null, `${DIFF_INFO[r.difficulty as Difficulty]?.name ?? r.difficulty}${r.ascension ? ` 승천${r.ascension}` : ''}`),
-      h('td', null, h('div', { class: 'row', style: 'gap:2px' }, (r.party ?? []).filter((sp) => SPECIES.some((s) => s.id === sp)).map((sp) => spriteEl(sp, 1))))))));
+      h('td', { class: 'num cell-rank' }, i + 1), h('td', { 'data-label': '닉네임' }, r.nickname), h('td', { class: 'num gold cell-score', 'data-label': '점수' }, r.score.toLocaleString()),
+      h('td', { 'data-label': '결과' }, r.victory ? '정복' : `${r.floor}층`), h('td', { 'data-label': '난이도' }, `${DIFF_INFO[r.difficulty as Difficulty]?.name ?? r.difficulty}${r.ascension ? ` 승천${r.ascension}` : ''}`),
+      h('td', { class: 'cell-party' }, h('div', { class: 'row', style: 'gap:2px' }, (r.party ?? []).filter((sp) => SPECIES.some((s) => s.id === sp)).map((sp) => spriteEl(sp, 1))))))));
 }
 let rankTab: 'all' | 'daily' = 'all';
 
