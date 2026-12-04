@@ -1,4 +1,45 @@
-node_modules
-dist
+# ───────── 비밀 값 (절대 올리지 않기) ─────────
+# 환경 변수 파일: .env, .env.local, .env.production 등 전부
 .env
-.env.local
+.env.*
+*.local
+# 견본 파일은 값 없이 올린다
+!.env.example
+
+# 키·인증서·자격 증명 파일
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+id_rsa*
+*.keystore
+credentials.json
+service-account*.json
+*secret*.json
+
+# Supabase CLI 로컬 파일 (접속 정보가 들어갈 수 있음)
+supabase/.temp/
+supabase/.branches/
+supabase/.env
+
+# ───────── 빌드 결과, 의존성 ─────────
+node_modules/
+dist/
+dist-ssr/
+*.tsbuildinfo
+.vite/
+
+# ───────── 로그 ─────────
+logs/
+*.log
+npm-debug.log*
+
+# ───────── 편집기, 운영체제 ─────────
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
